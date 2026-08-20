@@ -37,7 +37,7 @@ jobs:
           # 从清单读扩展 id 与版本号（[extension] 段的 id / version = "..."）
           manifest="Extension/Extension.toml"
           id="$(sed -n 's/^id[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' "$manifest" | head -n1)"
-          id="${id:-example}"
+          id="${id:-playwright}"
           version="$(sed -n 's/^version[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' "$manifest" | head -n1)"
           version="${version:-0.0.0}"
 

@@ -1,37 +1,38 @@
 <p align="center">
-  <img src=".github/images/icon.svg" alt="Example" width="140" />
+  <img src=".github/images/icon.svg" alt="Playwright" width="140" />
 </p>
 
-<h1 align="center">示例扩展 · Example</h1>
+<h1 align="center">Playwright 渲染引擎</h1>
 
 <p align="center">
-  一个演示 <strong>UniBot 扩展开发</strong> 与 <strong>市场发布流程</strong> 的模板扩展
+  将 <strong>HTML + CSS</strong> 渲染为 <strong>PNG 图片</strong> 的 UniBot 渲染引擎
 </p>
 
 <p align="center">
-  <code>🧩 指令</code>
-  <code>🔌 服务</code>
-  <code>⚙️ 配置</code>
-  <code>📦 市场就绪</code>
+  <code>🖼️ HTML 渲染</code>
+  <code>🌐 真实浏览器内核</code>
+  <code>🎨 现代 CSS 支持</code>
+  <code>⚙️ 可配置</code>
 </p>
 
 ---
 
-集**指令（command）、服务（api）与配置**三类能力于一身，可直接作为新扩展的起点。
+基于 [Playwright](https://playwright.dev/python/) 驱动真实浏览器内核（Chromium / Firefox / WebKit）渲染 HTML+CSS 为 PNG 字节，支持现代 CSS 特性、复杂布局与高清输出。
 
-- **类型**：`api` + `command`
-- **依赖**：无（仅使用框架核心能力）
+- **类型**：`renderer`
+- **注册名**：`playwright`
 - **版本对应**：兼容 UniBot `*`
-
-> 💡 本模板按标准多文件扩展布局组织，字段与清单均符合插件市场校验要求，可直接打包上传。
+- **依赖**：`playwright`（由框架自动同步）
 
 ## ✨ 功能一览
 
 | 能力 | 说明 |
 |------|------|
-| 🎉 **问候** | 按配置模板生成问候语 |
-| 🔁 **重复文本** | 将文本重复输出多行，受配置上限约束 |
-| 🔌 **示例服务** | 提供 `ExampleService`，供其它扩展复用 |
+| 🖼️ **HTML → PNG** | 接收 HTML+CSS，输出 PNG 字节流 |
+| 🌐 **真实浏览器内核** | 基于 Chromium / Firefox / WebKit，完整支持现代 CSS |
+| 🎨 **高清输出** | 通过 `device_scale_factor` 控制清晰度（默认 2x） |
+| 🧵 **异步友好** | 全程使用 Playwright 异步 API，不阻塞事件循环 |
+| ⚙️ **可配置** | 浏览器类型、视口、清晰度、等待时间均可调 |
 
 ---
 
@@ -41,107 +42,82 @@
 
 **通过 UniBot 插件市场安装**：
 
-1. 在 WebUI 的「插件市场」中搜索 `Example`。
+1. 在 WebUI 的「插件市场」中搜索 `Playwright`。
 2. 选择最新版本并点击安装，之后在「扩展管理」中启用。
 
 **手动安装**：
 
-将扩展目录放入 `Extensions/Example/`，然后在 `Config/Extensions.toml` 中启用：
+将扩展目录放入 `Extensions/Playwright/`，然后在 `Config/Extensions.toml` 中启用：
 
 ```toml
-[Example]
+[Playwright]
 enabled = true
 ```
 
-> 卸载或禁用后，对应指令与 `ExampleService` 能力将不可用。
-
-## 🎮 指令
-
-指令前缀继承机器人全局 `command_start`（默认 `#`），以下以 `#` 为例。
-
-### `#example greet [目标]`
-
-按配置模板向目标问好，缺省目标时使用当前使用者。
-
-```
-#example greet
-#example greet 小明
-```
-
-### `#example repeat <文本> [次数]`
-
-将文本重复输出多行。`<文本>` 支持多词（贪婪合并），`[次数]` 缺省用配置默认值且受上限约束。
-
-```
-#example repeat 打卡，坚持！
-#example repeat hello world 2
-```
-
-> 缺省参数时命令会返回友好提示（如「请提供要重复的文本。」），不会静默无响应。
+> 💡 **首次使用需选择浏览器内核**：在扩展配置中选择 `browser_type`（推荐 `chromium`），
+> 选择后扩展会自动安装对应浏览器内核，无需手动执行命令。
 
 ## ⚙️ 配置
 
-配置可由 WebUI 扩展管理面板修改，或直接编辑 `Config/Extensions/Example.toml`：
+启用后可在 WebUI 扩展管理面板修改配置，或直接编辑 `Config/Extensions/Playwright.toml`：
 
 | 字段 | 默认值 | 说明 |
 |------|--------|------|
-| `greeting` | `你好，{name}！` | 问候语模板，`{name}` 会被使用者名替换 |
-| `max_repeat` | `3` | 单次重复次数的上限（1–10） |
-| `debug` | `false` | 是否输出调试日志 |
+| `browser_type` | （空） | 浏览器内核类型：`chromium` / `firefox` / `webkit`，**需自行选择**，选择后会自动安装对应浏览器，推荐使用 `chromium` |
+| `viewport_width` | `800` | 渲染视口宽度（像素，100–4096） |
+| `viewport_height` | `0` | 渲染视口高度（像素，0 表示自适应内容高度） |
+| `device_scale_factor` | `2.0` | 设备像素比（1.0–4.0），越大图片越清晰 |
+| `wait_ms` | `200` | 页面加载后额外等待时间（毫秒，0–10000），用于等待字体/图片等异步资源 |
 
----
+在 `Config.toml` 的 `[image]` 段中确认渲染引擎指向本扩展：
 
-## 🧩 服务能力
-
-其它扩展可通过 `extension.api.get(ExampleService)` 复用示例能力（服务注册名 `example`）：
-
-```python
-from Extensions.Example.Services import ExampleService
-
-service = extension.api.get(ExampleService)
-if service is not None:
-    message = service.compose_greeting('小明')
+```toml
+[image]
+# 是否启用图片模式（开启后消息将以图片形式发送）
+mode = true
+# 渲染引擎，即本扩展注册名
+renderer = "playwright"
+# 模板包：template 扩展的 id
+template = "Default"
 ```
 
-### 公开方法
+> 引擎缺失或初始化失败时，框架会自动回退到默认引擎 `html2pic`，并输出告警日志。
 
-| 方法 | 签名 | 说明 |
-|------|------|------|
-| `compose_greeting` | `compose_greeting(name: str) -> str` | 按配置模板生成问候语 |
-| `repeat_text` | `repeat_text(text: str, count: int \| None = None) -> list[str]` | 将文本重复多行，受 `max_repeat` 约束 |
+## 🖼️ 工作原理
+
+框架的 `RendererManager` 是唯一渲染入口，本扩展实现 `BaseRenderer` 三要素：
+
+1. **`setup()`** — 启动 Playwright 并复用浏览器实例，避免每次渲染重复启动。
+2. **`render(html, css)`** — 在独立页面中加载 HTML+CSS，等待资源加载后截图返回 PNG 字节。
+3. **`shutdown()`** — 关闭浏览器并释放 Playwright 资源。
+
+渲染调用由框架统一编排，自动附带**并发上限**与**单次渲染超时**（默认 60 秒）。
 
 ## 📁 目录结构
 
 ```
-Extensions/Example/
-├── Extension.toml      # 清单：声明类型、依赖与版本
-├── __init__.py         # 入口：创建扩展实例并登记能力
-├── Config.py           # 配置模型（ExampleConfig）
-├── Commands.py         # 指令定义（greet / repeat）
-└── Services.py         # 服务实现（ExampleService）
+Extensions/Playwright/
+├── Extension.toml      # 清单：声明 renderer 类型、注册名与 Python 依赖
+└── Extension/
+    ├── __init__.py     # 入口：注册 PlaywrightRenderer 渲染引擎
+    └── Config.py       # 配置模型（PlaywrightConfig）
 ```
 
 ## 🛠 故障排查
 
 | 现象 | 可能原因 | 处理 |
 |------|---------|------|
-| 指令提示「示例服务不可用」 | 扩展未被正确加载或服务登记失败 | 确认 `Config/Extensions.toml` 已启用，查看日志 |
-| 指令无响应 | 缺参时未兜底返回提示 | 检查 handler 中是否正确判断 `Match.available` 与 `result` |
-| 配置修改不生效 | 修改后未重启 | 修改启停/配置后需重启机器人 |
+| 提示「渲染引擎 playwright 不可用」 | 扩展未启用或依赖缺失 | 确认 `Config/Extensions.toml` 已启用，检查日志中依赖同步信息 |
+| 提示「尚未选择浏览器内核」 | `browser_type` 未配置 | 在扩展配置中选择浏览器内核（推荐 `chromium`） |
+| 自动安装浏览器失败 | 网络问题或权限不足 | 手动执行 `playwright install chromium`（或对应内核） |
+| 图片模式不生效 | `[image].mode` 未开启 | 将 `Config.toml` 的 `[image].mode` 设为 `true` |
+| 渲染超时 | 页面结构复杂或系统负载高 | 检查日志中的超时告警，适当拆分渲染内容或调大 `wait_ms` |
+| 图片模糊 | `device_scale_factor` 过低 | 调大 `device_scale_factor`（如 2.0 或 3.0） |
 
 ## 📤 发布到 UniBot 插件市场
-
-遵循 PlaceholderApi 的市场分发流程，编辑 `Extension.toml` 的 `id`/`name`/`version` 后打包发布：
 
 1. **打包**：将扩展目录压缩为 zip，**确保 zip 根目录包含 `Extension.toml`**（zip 根即扩展目录，不要多套一层文件夹）。
 2. **发布**：上传 zip 到 GitHub Release。
 3. **登记**：在扩展注册表（JSON 索引文件）中登记条目，包含元信息与 Release 资产地址（含 SHA-256 校验和），用户即可在 WebUI「插件市场」搜索并安装。
 
 > 安装时系统会校验 zip 根目录与清单中的 `id` 一致，并拒绝绝对路径、`../` 路径与符号链接，因此打包务必以扩展目录为根。
-
-### 开发新扩展时
-
-- 复制本目录，重命名 `id` 与各类名（`Example` → 你的扩展名），替换业务逻辑。
-- `id` 仅允许 `A-Za-z0-9_`；指令/参数名小写字母/数字/下划线。
-- 若使用第三方库，在 `Extension.toml` 的 `[dependencies].python` 声明，框架会自动同步依赖。
-- 若依赖其它扩展的能力，在 `[dependencies].extensions` 声明其 `id`。
