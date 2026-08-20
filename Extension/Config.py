@@ -1,5 +1,7 @@
 """Playwright 渲染引擎配置模型。"""
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 # 支持的浏览器内核类型
@@ -16,7 +18,7 @@ class PlaywrightConfig(BaseModel):
     """
 
     # 浏览器内核类型（空表示未选择，选择后会自动安装对应浏览器）
-    browser_type: str = Field(
+    browser_type: Literal['chromium', 'firefox', 'webkit', ''] = Field(
         default='',
         description='浏览器内核类型（chromium / firefox / webkit），选择后会自动安装对应浏览器，推荐使用 chromium',
     )
