@@ -21,11 +21,11 @@ class PlaywrightConfig(BaseModel):
         description='浏览器内核类型（chromium / firefox / webkit），选择后会自动安装对应浏览器，推荐使用 chromium',
     )
 
-    # 视口宽度（像素）
-    viewport_width: int = Field(default=800, ge=100, le=4096, description='渲染视口宽度（像素）')
+    # 视口宽度（像素），模板未提供设计尺寸时作为回退值
+    viewport_width: int = Field(default=800, ge=100, le=4096, description='渲染视口宽度（像素），模板未指定尺寸时使用')
 
-    # 视口高度（像素），0 表示自适应内容高度
-    viewport_height: int = Field(default=0, ge=0, le=4096, description='渲染视口高度（像素），0 表示自适应')
+    # 视口高度（像素），0 表示自适应内容高度；模板未提供设计尺寸时作为回退值
+    viewport_height: int = Field(default=0, ge=0, le=4096, description='渲染视口高度（像素），0 表示自适应内容高度')
 
     # 设备像素比（清晰度）
     device_scale_factor: float = Field(default=2.0, ge=1.0, le=4.0, description='设备像素比，越大图片越清晰')
