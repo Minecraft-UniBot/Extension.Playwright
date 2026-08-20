@@ -10,7 +10,7 @@ description = "基于 Playwright 的 HTML 转图片渲染引擎，支持 Chromiu
 types = ["renderer"]
 
 [compatibility]
-unibot = "*"
+unibot = ">= 1.0.2"
 
 [dependencies]
 extensions = []
