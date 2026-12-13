@@ -18,7 +18,7 @@ from typing import Any
 
 from playwright.async_api import async_playwright
 
-from Scripts.Extensions import BaseRenderer, Extension, FileAsset
+from Core.Extension import BaseRenderer, Extension, FileAsset
 
 from .Config import BROWSER_TYPES, PlaywrightConfig
 
