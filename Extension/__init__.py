@@ -6,8 +6,8 @@ Playwright 渲染引擎扩展。
 依赖 `playwright` 库，经 `Extension.toml` 的 `[dependencies].python` 声明，
 由框架自动同步到 `pyproject.toml` 的 `extensions` 可选组。
 
-首次使用需在配置中选择浏览器内核（推荐 chromium），选择后会自动安装，
-浏览器下载默认使用国内镜像源，失败时自动回退官方源。
+首次使用需在配置中选择浏览器内核（推荐 chromium），选择后会后台自动安装，
+不阻塞启动；浏览器下载默认使用国内镜像源，失败时自动回退官方源。
 """
 
 import asyncio
@@ -46,37 +46,64 @@ class PlaywrightRenderer(BaseRenderer):
         self._base_dir: Path | None = None
         self._base_file: Path | None = None
         self._ready = False
+        self._install_task: asyncio.Task[None] | None = None
+        self._setup_error = ''
 
     def deal_file_asset(self, asset: FileAsset) -> str:
         """浏览器需带 file:// 前缀才能加载本地文件。"""
         return asset.path.as_uri()
 
     async def setup(self) -> None:
-        """启动浏览器实例，供后续渲染复用。"""
+        """启动浏览器实例，供后续渲染复用；内核未安装时后台安装，不阻塞启动。"""
+        if self._ready or (self._install_task is not None and not self._install_task.done()):
+            return
         config = extension.config.value
         if not config.browser_type:
             raise RuntimeError('尚未选择浏览器内核，请在扩展配置中选择（推荐 chromium）！')
         if config.browser_type not in BROWSER_TYPES:
             raise RuntimeError(f'不支持的浏览器内核：{config.browser_type}，可选值：{" / ".join(BROWSER_TYPES)}！')
-        self._playwright = await async_playwright().start()
-        browser_type = getattr(self._playwright, config.browser_type)
+        self._setup_error = ''
+        if self._playwright is None:
+            self._playwright = await async_playwright().start()
         try:
-            self._browser = await browser_type.launch(
-                headless=True,
-                args=['--no-sandbox', '--disable-dev-shm-usage'],
-            )
+            await self._launch_browser(config.browser_type)
         except Exception:
-            # 浏览器内核未安装：自动安装后重试
-            await self._install_browser(config.browser_type, config.download_mirror)
-            self._browser = await browser_type.launch(
-                headless=True,
-                args=['--no-sandbox', '--disable-dev-shm-usage'],
+            # 浏览器内核未安装：改为后台任务安装，安装完成后自动启动浏览器
+            logger.info(f'浏览器内核 {config.browser_type} 未安装，正在后台自动安装，不阻塞启动...')
+            self._install_task = asyncio.create_task(
+                self._background_install(config.browser_type, config.download_mirror)
             )
-        # 一次性静态空页面：仅用于让页面源变为 file://，使 file:// 子资源（图片/字体）可加载
+            return
+        self._prepare_base_page()
+        self._ready = True
+
+    async def _launch_browser(self, browser_type: str) -> None:
+        """按指定内核启动无头浏览器实例。"""
+        browser_launcher = getattr(self._playwright, browser_type)
+        self._browser = await browser_launcher.launch(
+            headless=True,
+            args=['--no-sandbox', '--disable-dev-shm-usage'],
+        )
+
+    def _prepare_base_page(self) -> None:
+        """创建一次性静态空页面：仅用于让页面源变为 file://，使 file:// 子资源（图片/字体）可加载。"""
         self._base_dir = Path(tempfile.mkdtemp(prefix='unibot_render_'))
         self._base_file = self._base_dir / 'base.html'
         self._base_file.write_text('<html><head></head><body></body></html>', encoding='Utf-8')
-        self._ready = True
+
+    async def _background_install(self, browser_type: str, mirror: str) -> None:
+        """后台安装浏览器内核并启动浏览器，失败仅记录日志，不阻塞启动。"""
+        try:
+            await self._install_browser(browser_type, mirror)
+            await self._launch_browser(browser_type)
+            self._prepare_base_page()
+            self._ready = True
+            logger.success(f'浏览器内核 {browser_type} 后台安装完成，Playwright 渲染引擎已就绪！')
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:
+            self._setup_error = str(error)
+            logger.error(f'浏览器内核 {browser_type} 后台安装失败：{error}')
 
     @staticmethod
     async def _run_install(browser_type: str, environment: dict[str, str]) -> bool:
@@ -89,7 +116,12 @@ class PlaywrightRenderer(BaseRenderer):
             browser_type,
             env=environment,
         )
-        await process.communicate()
+        try:
+            await process.communicate()
+        except asyncio.CancelledError:
+            process.kill()
+            await process.wait()
+            raise
         return process.returncode == 0
 
     @classmethod
@@ -123,7 +155,14 @@ class PlaywrightRenderer(BaseRenderer):
     async def _render(self, html: str, css: str, size: tuple[int, int] | None) -> bytes:
         """渲染为 PNG 字节（先导航到一次性 base.html 建立 file:// 源，再 set_content 注入内容）。"""
         if not self._ready:
-            raise RuntimeError('Playwright 渲染引擎尚未初始化，请先调用 setup()！')
+            if self._install_task is not None and not self._install_task.done():
+                raise RuntimeError('浏览器内核正在后台安装中，请稍后再试！')
+            # 上次安装失败或尚未初始化：重新触发（未安装时自动转为后台安装）
+            await self.setup()
+            if not self._ready:
+                if self._install_task is not None and not self._install_task.done():
+                    raise RuntimeError('浏览器内核正在后台安装中，请稍后再试！')
+                raise RuntimeError(f'Playwright 渲染引擎尚未初始化：{self._setup_error or "请先调用 setup()！"}')
         assert self._base_file is not None
         config = extension.config.value
         # 布局尺寸：优先使用模板设计尺寸，缺省回退到配置视口
@@ -153,6 +192,15 @@ class PlaywrightRenderer(BaseRenderer):
 
     async def shutdown(self) -> None:
         """关闭浏览器并释放 Playwright 资源。"""
+        if self._install_task is not None:
+            self._install_task.cancel()
+            try:
+                await self._install_task
+            except asyncio.CancelledError:
+                pass
+            except Exception:
+                pass
+            self._install_task = None
         if self._browser is not None:
             await self._browser.close()
             self._browser = None
