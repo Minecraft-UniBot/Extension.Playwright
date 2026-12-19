@@ -4,7 +4,7 @@ schema_version = 1
 [extension]
 id = "Playwright"
 name = "Playwright 渲染引擎"
-version = "1.0.1"
+version = "1.1.0"
 author = "UniBot"
 description = "基于 Playwright 的 HTML 转图片渲染引擎，支持 Chromium / Firefox / WebKit。"
 types = ["renderer"]

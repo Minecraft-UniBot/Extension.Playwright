@@ -68,6 +68,7 @@ enabled = true
 | `viewport_height` | `0` | 渲染视口高度（像素，0 表示自适应内容高度） |
 | `device_scale_factor` | `2.0` | 设备像素比（1.0–4.0），越大图片越清晰 |
 | `wait_ms` | `200` | 页面加载后额外等待时间（毫秒，0–10000），用于等待字体/图片等异步资源 |
+| `download_mirror` | `https://cdn.npmmirror.com/binaries/playwright` | 浏览器内核下载镜像源（对应 `PLAYWRIGHT_DOWNLOAD_HOST`），默认使用国内 npmmirror 镜像，下载失败时自动回退官方源；留空则使用官方源 |
 
 在 `Config.toml` 的 `[image]` 段中确认渲染引擎指向本扩展：
 
@@ -109,7 +110,7 @@ Extensions/Playwright/
 |------|---------|------|
 | 提示「渲染引擎 playwright 不可用」 | 扩展未启用或依赖缺失 | 确认 `Config/Extensions.toml` 已启用，检查日志中依赖同步信息 |
 | 提示「尚未选择浏览器内核」 | `browser_type` 未配置 | 在扩展配置中选择浏览器内核（推荐 `chromium`） |
-| 自动安装浏览器失败 | 网络问题或权限不足 | 手动执行 `playwright install chromium`（或对应内核） |
+| 自动安装浏览器失败 | 镜像源与官方源均不可用，或权限不足 | 检查 `download_mirror` 配置，或手动执行 `playwright install chromium`（或对应内核） |
 | 图片模式不生效 | `[image].mode` 未开启 | 将 `Config.toml` 的 `[image].mode` 设为 `true` |
 | 渲染超时 | 页面结构复杂或系统负载高 | 检查日志中的超时告警，适当拆分渲染内容或调大 `wait_ms` |
 | 图片模糊 | `device_scale_factor` 过低 | 调大 `device_scale_factor`（如 2.0 或 3.0） |

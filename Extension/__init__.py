@@ -6,10 +6,12 @@ Playwright 渲染引擎扩展。
 依赖 `playwright` 库，经 `Extension.toml` 的 `[dependencies].python` 声明，
 由框架自动同步到 `pyproject.toml` 的 `extensions` 可选组。
 
-首次使用需在配置中选择浏览器内核（推荐 chromium），选择后会自动安装。
+首次使用需在配置中选择浏览器内核（推荐 chromium），选择后会自动安装，
+浏览器下载默认使用国内镜像源，失败时自动回退官方源。
 """
 
 import asyncio
+import os
 import shutil
 import sys
 import tempfile
@@ -19,6 +21,7 @@ from typing import Any
 from playwright.async_api import async_playwright
 
 from Core.Extension import BaseRenderer, Extension, FileAsset
+from Core.Logging import logger
 
 from .Config import BROWSER_TYPES, PlaywrightConfig
 
@@ -64,7 +67,7 @@ class PlaywrightRenderer(BaseRenderer):
             )
         except Exception:
             # 浏览器内核未安装：自动安装后重试
-            await self._install_browser(config.browser_type)
+            await self._install_browser(config.browser_type, config.download_mirror)
             self._browser = await browser_type.launch(
                 headless=True,
                 args=['--no-sandbox', '--disable-dev-shm-usage'],
@@ -76,18 +79,37 @@ class PlaywrightRenderer(BaseRenderer):
         self._ready = True
 
     @staticmethod
-    async def _install_browser(browser_type: str) -> None:
-        """自动安装指定浏览器内核（playwright install <browser>）。"""
+    async def _run_install(browser_type: str, environment: dict[str, str]) -> bool:
+        """执行一次 playwright install，返回是否成功。"""
         process = await asyncio.create_subprocess_exec(
             sys.executable,
             '-m',
             'playwright',
             'install',
             browser_type,
+            env=environment,
         )
         await process.communicate()
-        if process.returncode != 0:
-            raise RuntimeError(f'自动安装浏览器内核 {browser_type} 失败，请手动执行 playwright install {browser_type}！')
+        return process.returncode == 0
+
+    @classmethod
+    async def _install_browser(cls, browser_type: str, mirror: str = '') -> None:
+        """自动安装指定浏览器内核（playwright install <browser>），优先使用镜像源。"""
+        environment = os.environ.copy()
+        mirror = mirror.strip().rstrip('/')
+        # 用户显式设置了环境变量时优先尊重，避免配置默认值覆盖自定义下载源
+        if mirror and not environment.get('PLAYWRIGHT_DOWNLOAD_HOST'):
+            environment['PLAYWRIGHT_DOWNLOAD_HOST'] = mirror
+        if await cls._run_install(browser_type, environment):
+            return
+        used_mirror = environment.get('PLAYWRIGHT_DOWNLOAD_HOST')
+        if used_mirror:
+            logger.warning(f'使用镜像源 {used_mirror} 安装浏览器内核 {browser_type} 失败，回退官方源重试！')
+            environment = os.environ.copy()
+            environment.pop('PLAYWRIGHT_DOWNLOAD_HOST', None)
+            if await cls._run_install(browser_type, environment):
+                return
+        raise RuntimeError(f'自动安装浏览器内核 {browser_type} 失败，请手动执行 playwright install {browser_type}！')
 
     async def render(self, html: str, css: str, size: tuple[int, int] | None = None) -> bytes:
         """

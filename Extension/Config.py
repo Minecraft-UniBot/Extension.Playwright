@@ -6,6 +6,8 @@ from pydantic import BaseModel, Field
 
 # 支持的浏览器内核类型
 BROWSER_TYPES = ('chromium', 'firefox', 'webkit')
+# 浏览器默认下载镜像（npmmirror，对应 PLAYWRIGHT_DOWNLOAD_HOST）
+DEFAULT_DOWNLOAD_MIRROR = 'https://cdn.npmmirror.com/binaries/playwright'
 
 
 class PlaywrightConfig(BaseModel):
@@ -34,3 +36,9 @@ class PlaywrightConfig(BaseModel):
 
     # 页面加载完成后额外等待时间（毫秒），用于等待字体/图片等异步资源
     wait_ms: int = Field(default=200, ge=0, le=10000, description='页面加载后额外等待时间（毫秒）')
+
+    # 浏览器内核下载镜像源（PLAYWRIGHT_DOWNLOAD_HOST），留空则使用官方源
+    download_mirror: str = Field(
+        default=DEFAULT_DOWNLOAD_MIRROR,
+        description='浏览器内核下载镜像源（PLAYWRIGHT_DOWNLOAD_HOST），默认使用国内 npmmirror 镜像，留空则使用官方源',
+    )
